@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>命令提示符</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0c0c0c;color:#ccc;font-family:'Consolas','Courier New',monospace;font-size:14px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#screen{flex:1;padding:12px;overflow-y:auto;line-height:1.5;white-space:pre-wrap}
+#input-line{display:flex;align-items:center;padding:6px 12px;border-top:1px solid #333;background:#1a1a1a}
+#prompt{color:#ccc;white-space:pre;font-size:14px}
+#input{background:transparent;border:none;color:#fff;font-family:inherit;font-size:14px;width:100%;outline:none;caret-color:#fff}
+.cmd-title{color:#fff}
+.dir-name{color:#a9d47b}
+.error{color:#f74c3e}
+.sys{color:#dcdcaa}
+.green{color:#a9d47b}
+.cyan{color:#5dd5e5}
+.yellow{color:#fce94f}
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<div id="input-line"><span id="prompt">C:\Users\你></span><input id="input" autofocus autocomplete="off"></div>
+<script>
+const screen=document.getElementById('screen');
+const input=document.getElementById('input');
+const promptEl=document.getElementById('prompt');
+
+let cwd='C:\\Users\\你';
+let history=[];
+let histIdx=-1;
+
+const fs={
+'C':{type:'dir',children:{
+ 'Users':{type:'dir',children:{'你':{type:'dir',children:{
+   'Desktop':{type:'dir',children:{'HyperDroid.url':{type:'file'},'FNF_模组.lnk':{type:'file'}}},
+   'Documents':{type:'dir',children:{'笔记.txt':{type:'file'},'作业.docx':{type:'file'}}},
+   'Downloads':{type:'dir',children:{'Win11.iso':{type:'file'},'apk.apk':{type:'file'}}},
+   'Pictures':{type:'dir',children:{}},
+   'Music':{type:'dir',children:{}},
+   'Videos':{type:'dir',children:{}},
+ }}},
+ 'Windows':{type:'dir',children:{'System32':{type:'dir',children:{'cmd.exe':{type:'file'},'notepad.exe':{type:'file'}}},'Fonts':{type:'dir',children:{}}}},
+ 'Program Files':{type:'dir',children:{'Common Files':{type:'dir',children:{}}}},
+}},
+'D':{type:'dir',children:{
+ 'Games':{type:'dir',children:{'Minecraft':{type:'dir',children:{}}}},
+ '素材':{type:'dir',children:{'Win11壁纸.png':{type:'file'}}},
+}},
+};
+
+function getNode(path){
+ const parts=path.toLowerCase().replace(/\\/g,'/').split('/').filter(Boolean);
+ let cur=fs[parts[0]];
+ if(!cur)return null;
+ for(let i=1;i<parts.length;i++){if(!cur.children||!cur.children[parts[i]])return null;cur=cur.children[parts[i]];}
+ return cur;
+}
+
+function print(text){
+ const div=document.createElement('div');
+ div.innerHTML=text;
+ screen.appendChild(div);
+ screen.scrollTop=screen.scrollHeight;
+}
+
+print(`<span class="sys">Microsoft Windows [版本 11.0.22631.4460]</span>`);
+print(`<span class="sys">(c) Microsoft Corporation。保留所有权利。</span>`);
+print('');
+
+input.addEventListener('keydown',function(e){
+ if(e.key==='Enter'){
+  const cmd=input.value.trim();
+  input.value='';
+  print(`<span class="cmd-title">${cwd}&gt;</span>${cmd}`);
+  if(cmd)history.push(cmd);
+  histIdx=history.length;
+  execute(cmd);
+ }else if(e.key==='ArrowUp'){
+  e.preventDefault();
+  if(histIdx>0){histIdx--;input.value=history[histIdx]||'';}
+ }else if(e.key==='ArrowDown'){
+  e.preventDefault();
+  if(histIdx<history.length-1){histIdx++;input.value=history[histIdx]||'';}
+ else{histIdx=history.length;input.value='';}
+ }
+});
+
+function execute(cmd){
+ const parts=cmd.split(/\s+/);
+ const c=(parts[0]||'').toLowerCase();
+ switch(c){
+
+ case 'cls':screen.innerHTML='';break;
+
+ case 'ver':print('\nMicrosoft Windows [版本 11.0.22631.4460]\nOS Build 22631.4460');break;
+
+ case 'echo':{const t=parts.slice(1).join(' ');print(t||'ECHO 处于打开状态。');break;}
+
+ case 'cd':handleCd(parts.slice(1));break;
+
+ case 'dir':handleDir(parts.slice(1));break;
+
+ case 'tree':handleTree();break;
+
+ case 'ipconfig':printConfig();break;
+
+ case 'systeminfo':printSysInfo();break;
+
+ case 'hostname':print('HYPERDROID-PC');break;
+
+ case 'whoami':print('hyperdroid-pc\\你');break;
+
+ case 'time':{const d=new Date();print('当前时间: '+d.toLocaleTimeString('zh-CN'));break;}
+
+ case 'date':{const d=new Date();print('当前日期: '+d.toLocaleDateString('zh-CN'));break;}
+
+ case 'ping':{
+  const target=parts[1]||'localhost';
+  print(`\n正在 Ping ${target} [192.168.1.1]（带有 32 字节的数据）:`);
+  for(let i=1;i<=4;i++){
+   const t=Math.floor(Math.random()*20+5);
+   print(`来自 192.168.1.1 的回复: 字节=32 时间=${t}ms TTL=64`);
+  }
+  print(`\n${target} 的 Ping 统计信息:`);
+  print(`    数据包: 已发送 = 4，已接收 = 4，丢失 = 0 (0% 丢失)，`);
+  break;}
+
+ case 'shutdown':
+  print('正在关闭...');
+  setTimeout(()=>{document.body.innerHTML='<div style="background:#000;display:flex;align-items:center;justify-content:center;height:100vh"><p style="color:#555;font-size:18px;text-align:center">系统已关闭。<br>按任意键重启...</p></div>';
+  document.addEventListener('keydown',()=>location.reload(),{once:true});
+  },1000);
+  break;
+
+ case 'tasklist':printTaskList();break;
+
+ case 'help':printHelp();break;
+
+ case 'color':{
+  print('<span class="green">颜色已更改（模拟）。</span>');
+  break;}
+
+ case 'mkdir':case 'md':{
+  const name=parts.slice(1).join('\\ ');
+  if(!name){print('用法: mkdir <目录名>');break;}
+  const parent=getNode(cwd);
+  if(parent&&parent.type==='dir'){parent.children[name]={type:'dir',children:{}};print('');}
+  break;}
+
+ case 'type':{
+  const fname=parts.slice(1).join(' ');
+  const node=getNode(cwd+'\\'+fname);
+  if(node&&node.type==='file'){
+   const content={'笔记.txt':'今天学了HTML，感觉挺有意思的。\nFNF新模组好好玩！','作业.docx':'[二进制内容无法显示]','Win11.iso':'[ISO镜像文件 - 不可读取]','apk.apk':'[APK安装包 - 不可读取]','Win11壁纸.png':'[PNG图像文件 - 不可读取]'};
+   print(content[fname]||`在 ${fname} 中未找到匹配项。`);
+  }else if(!node){print(`系统找不到指定的文件。`);}
+  else{print(`${fname} 是目录而非文件。`);}
+  break;}
+
+ case 'start':
+  print(`已启动 ${parts.slice(1).join(' ')||'默认程序'}...`);break;
+
+ case 'explorer':
+  print('正在打开资源管理器...');break;
+
+ case 'exit':
+  document.body.innerHTML='<div style="background:#0c0c0c;display:flex;align-items:center;justify-content:center;height:100vh;color:#555;font-size:16px">已退出命令提示符。</div>';
+  setTimeout(()=>location.reload(),3000);
+  break;
+
+ default:
+  if(cmd)print(`<span class="error">'${parts[0]}' 不是内部或外部命令，也不是可运行的程序或批处理文件。</span>`);
+ }
+}
+
+// ===== 辅助函数 =====
+
+function handleCd(args){
+ let target=args.join(' ').trim();
+ if(target==='..'){
+  const parts=cwd.split('\\').filter(Boolean);
+  parts.pop();
+  cwd=parts.length?parts.join('\\'):'C:\\';
+ }else if(target==='' ){
+  print(cwd);
+ }else if(target.startsWith('C:')||target.startsWith('D:')){
+  if(getNode(target))cwd=target;
+  else print('系统找不到指定的路径。');
+ }else{
+  const node=getNode(cwd+'\\'+target);
+  if(node&&node.type==='dir')cwd=cwd+'\\'+target;
+  else print('系统找不到指定的路径。');
+ }
+ promptEl.textContent=cwd+'>';
+}
+
+function handleDir(args){
+ const node=getNode(cwd)??getNode(cwd+'\\'+args.join(' '));
+ if(!node||node.type!=='dir'){print('系统找不到指定的路径。');return;}
+ const d=new Date();
+ const dateStr=d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+'  '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ print(`\n驱动器 C 中的卷是 Local Disk\n卷的序列号是 A1B2-C3D4\n\n${cwd} 的目录\n`);
+ print(`${dateStr}    <DIR>          .`);
+ print(`${dateStr}    <DIR>          ..`);
+ let fCount=0,dCount=2,fSize=0;
+ for(const[name,item]of Object.entries(node.children)){
+  if(item.type==='dir'){dCount++;print(`${dateStr}    <DIR>          ${name}`);}
+  else{fCount++;fSize+=1024;print(`${dateStr}             1,024 ${name}`);}
+ }
+ print(`               ${fCount} 个文件     ${fSize.toLocaleString()} 个字节`);
+ print(`               ${dCount} 个目录  52,428,800 可用字节`);
+}
+
+function handleTree(){
+ const node=getNode(cwd);
+ if(!node)return;
+ print(`Folder PATH listing for volume Local Disk\nVolume serial number is A1B2-C3D4\n${cwd}\n${buildTree(node)}`);
+}
+
+function buildTree(node,prefix=''){
+ if(!node.children)return '';
+ const names=Object.keys(node.children);
+ return names.map((name,i)=>{
+  const last=i===names.length-1;
+  const line=`${prefix}${last?'└───':'├───'}${name}`;
+  const child=node.children[name];
+  let sub='';
+  if(child.type==='dir'&&Object.keys(child.children).length)sub=buildTree(child,prefix+(last?'    ':'│   '));
+  return line+'\n'+sub;
+ }).join('');
+}
+
+function printConfig(){
+ print(`\nWindows IP 配置\n\n无线局域网适配器 WLAN:\n\n   连接特定的 DNS 后缀 . . . . . : local\n   IPv4 地址 . . . . . . . . . . : 192.168.1.100\n   子网掩码 . . . . . . . . . . . : 255.255.255.0\n   默认网关. . . . . . . . . . . . : 192.168.1.1\n   DHCP 已启用 . . . . . . . . . . : 是\n   DNS 服务器 . . . . . . . . . . . : 8.8.8.8, 8.8.4.4\n`);
+}
+
+function printSysInfo(){
+ print(`\n主机名:            HYPERDROID-PC\nOS 名称:           Microsoft Windows 11 专业版\nOS 版本:           11.0.22631 N/A Build 22631\n系统制造商:        HUAWEI\n系统型号:          MatePad Pro 10.8\nBIOS 版本:         HyperDroid BIOS 2.0\n处理器:            Qualcomm SM8250 Snapdragon 870 @ 2.42GHz\n总物理内存:        8,192 MB\n可用物理内存:      5,432 MB\n页面文件最大值:    16,384 MB\n区域设置:          zh-CN\n时区:              (UTC+08:00) 北京\n系统运行时间:      3 天 2 小时 15 分钟\n`);
+}
+
+function printTaskList(){
+ print(`\n映像名称                       PID  状态\n========================= ======== ================\nSystem.exe                      4  Services\nexplorer.exe                  1234 Running\nchrome.exe                    5678 Running\nnotepad.exe                   9012 Not Responding\nfnf_mod.exe                   3456 Running\nHyperDroid.exe                7890 Running\nwinlator.exe                  2345 Running\nVectras_VM.exe                6789 Running\n`);
+}
+
+function printHelp(){
+ print(`
+对于每个命令的帮助，请键入 HELP 命令名。
+
+命令列表:
+
+基础操作:
+  CD        显示或更改当前目录
+  DIR       显示目录中的文件和子目录
+  CLS       清除屏幕
+  ECHO      显示消息或开关回显
+  TYPE      显示文本文件的内容
+  MKDIR     创建目录
+  TREE      以树形结构显示目录
+  START     启动一个程序
+  EXPLORER  打开资源管理器
+
+系统信息:
+  VER       显示Windows版本
+  SYSTEMINFO 显示系统信息
+  HOSTNAME  显示计算机名
+  WHOAMI    显示当前用户名
+  TIME      显示当前时间
+  DATE      显示当前日期
+
+网络工具:
+  IPCONFIG  显示IP配置
+  PING      测试网络连接
+
+其他:
+  TASKLIST  显示运行的进程
+  SHUTDOWN  关机
+  COLOR     更改控制台颜色
+  EXIT      退出命令提示符
+  HELP      显示帮助信息
+
+使用 ↑↓ 方向键可以翻阅历史命令。
+`);
+}
+</script>
+</body>
+</html>
